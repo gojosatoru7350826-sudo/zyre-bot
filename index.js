@@ -114,8 +114,37 @@ client.on('messageCreate', async message => {
     if (cfg.antiLinks && urlRegex.test(content) && !allowedDomains.some(d => content.toLowerCase().includes(d))) return processStrike(message, 'External Link', 'Check link safety');
     if (message.mentions.users.size >= 5 || message.mentions.everyone) return processStrike(message, 'Mass Mentioning', 'Timeout if ping spam');
 
-    const hit = cfg.badWords.find(w => content.toLowerCase().includes(w.toLowerCase()));
-    if (hit) return processStrike(message, `Bad Language (\`${hit}\`)`, 'Delete if severe toxicity');
+      const lower = content.toLowerCase();
+  const words = lower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const norm = lower
+    .replace(/[@4]/g, 'a').replace(/[3]/g, 'e').replace(/[!1|]/g, 'i')
+    .replace(/[0]/g, 'o').replace(/[$5]/g, 's').replace(/[7+]/g, 't')
+    .replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+
+  const fullBadWords = [
+    // English base & phonetic/alternative bypasses
+    'fuck', 'fuhk', 'fuk', 'fck', 'fvck', 'phuck', 'fuq', 'fuxk', 'fawk', 'fcku', 'fucker', 'fucking', 'motherfucker', 'mf', 'mfer',
+    'shit', 'shyt', 'shiit', 'sht', 'bullshit',
+    'bitch', 'biatch', 'bich', 'btch', 'bytch',
+    'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass',
+    'dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
+    'cunt', 'kunt', 'slut', 'whore', 'hore', 'bastard', 'retard', 'retarded',
+    'nigga', 'niga', 'niqqa', 'nigger', 'niger', 'faggot', 'fag',
+    'stfu', 'sybau', 'kys',
+    // Hinglish base & alternative bypasses
+    'bhenchod', 'bhosdike', 'bsdk', 'madarchod', 'chutiya', 'chut', 'gandu', 'gaandu', 'lawde', 'laude', 'loda', 'randi', 'harami', 'kamina', 'kameena'
+  ];
+
+  const shortExact = ['mf', 'bc', 'mc', 'fag', 'ass', 'dik', 'dck', 'fuk', 'fck', 'fuq', 'sht', 'azz', 'kys'];
+
+  const hit = [...cfg.badWords, ...fullBadWords].find(w => {
+    const wl = w.toLowerCase();
+    const cleanW = wl.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+    if (shortExact.includes(wl)) return words.includes(wl);
+    return lower.includes(wl) || (cleanW.length >= 4 && norm.includes(cleanW));
+  });
+  if (hit) return processStrike(message, `Bad Language (\`${hit}\`)`, 'Delete if severe toxicity');
+
 
     if (cfg.antiCaps && content.length >= 15) {
         const letters = content.replace(/[^a-zA-Z]/g, '');
