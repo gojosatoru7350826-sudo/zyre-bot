@@ -202,13 +202,31 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ content: `✅ Updated blocked words (\`${w}\`).`, ephemeral: true });
     }
     if (commandName === 'resetstrikes') { const t = interaction.options.getUser('user'); cfg.strikes[t.id] = 0; saveData(data); return interaction.reply({ content: `✅ Reset **${t.tag}** to 0/3 strikes.`, ephemeral: true }); }
-    if (commandName === 'warn') {
-        const t = interaction.options.getUser('user'); const r = interaction.options.getString('reason');
-        if (!cfg.warnings[t.id]) cfg.warnings[t.id] = [];
-        cfg.warnings[t.id].push({ reason: r, mod: user.tag, date: new Date().toLocaleDateString() });
-        saveData(data);
-        return interaction.reply(`⚠️ **${t.tag}** warned (**Total: ${cfg.warnings[t.id].length}**) — *${r}*`);
-    }
+      if (commandName === 'warn') {
+    const t = interaction.options.getUser('user');
+    const r = interaction.options.getString('reason');
+    if (!cfg.warnings[t.id]) cfg.warnings[t.id] = [];
+    cfg.warnings[t.id].push({ reason: r, mod: user.tag, date: new Date().toLocaleDateString() });
+    saveData(data);
+
+    const dmSent = await t.send({
+      embeds: [{
+        title: `⚠️ Warning from ${guild.name}`,
+        description: `You have received a warning from the moderation team.`,
+        fields: [
+          { name: 'Reason', value: r },
+          { name: 'Moderator', value: user.tag, inline: true },
+        ],
+        color: 0xE67E22,
+        timestamp: new Date().toISOString(),
+      }],
+    }).then(() => true).catch(() => false);
+
+    return interaction.reply(
+      `⚠️ **${t.tag}** has been warned — *${r}* ${dmSent ? '📩 *(DM sent)*' : '*(DMs closed)*'}`
+    );
+  }
+
     if (commandName === 'warnings') {
         const t = interaction.options.getUser('user'); const list = cfg.warnings[t.id] || [];
         return interaction.reply({ content: `🛡️ **${t.tag}** — Strikes: **${cfg.strikes[t.id] || 0}/3** | Warnings: **${list.length}**\n${list.map((w, i) => `${i + 1}. ${w.reason}`).join('\n')}`, ephemeral: true });
