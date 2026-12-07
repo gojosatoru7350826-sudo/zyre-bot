@@ -267,3 +267,4 @@ client.on('interactionCreate', async (interaction) => {
 console.log('Booting Zyre... TOKEN loaded:', Boolean(process.env.TOKEN));
 client.on('error', (err) => console.error('DISCORD CLIENT ERROR:', err));
 client.login(process.env.TOKEN).catch((err) => console.error('DISCORD LOGIN FAILED:', err));
+client.on('debug', (msg) => console.log('[DEBUG]', msg));
