@@ -202,7 +202,9 @@ client.on('interactionCreate', async interaction => {
         return interaction.reply({ content: `✅ Updated blocked words (\`${w}\`).`, ephemeral: true });
     }
     if (commandName === 'resetstrikes') { const t = interaction.options.getUser('user'); cfg.strikes[t.id] = 0; saveData(data); return interaction.reply({ content: `✅ Reset **${t.tag}** to 0/3 strikes.`, ephemeral: true }); }
-      if (commandName === 'warn') {
+
+          if (commandName === 'warn') {
+    await interaction.deferReply();
     const t = interaction.options.getUser('user');
     const r = interaction.options.getString('reason');
     if (!cfg.warnings[t.id]) cfg.warnings[t.id] = [];
@@ -218,11 +220,10 @@ client.on('interactionCreate', async interaction => {
           { name: 'Moderator', value: user.tag, inline: true },
         ],
         color: 0xE67E22,
-        timestamp: new Date().toISOString(),
       }],
     }).then(() => true).catch(() => false);
 
-    return interaction.reply(
+    return interaction.editReply(
       `⚠️ **${t.tag}** has been warned — *${r}* ${dmSent ? '📩 *(DM sent)*' : '*(DMs closed)*'}`
     );
   }
