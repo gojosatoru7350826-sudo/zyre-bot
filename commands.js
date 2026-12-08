@@ -195,7 +195,7 @@ const fullBadWords = [
   'fuck', 'fuhk', 'fuk', 'fck', 'fvck', 'phuck', 'fuq', 'fuxk', 'fawk', 'fcku', 'fucker', 'fucking', 'motherfucker', 'mf', 'mfer',
   'shit', 'shyt', 'shiit', 'sht', 'bullshit',
   'bitch', 'biatch', 'bich', 'btch', 'bytch',
-  'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass',dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
+  'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass', 'dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
 'cunt', 'kunt', 'slut', 'whore', 'hore', 'bastard', 'retard', 'retarded',
 'nigga', 'niga', 'niqqa', 'nigger', 'niger', 'faggot', 'fag',
 'stfu', 'sybau', 'kys',
