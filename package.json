@@ -1,7 +1,7 @@
+
 {
   "name": "zyre-bot",
   "version": "1.0.0",
-  "description": "Zyre Moderation & Auto-Mod Bot",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
