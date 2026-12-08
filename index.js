@@ -37,14 +37,20 @@ async function triggerViolation(message, db, cfg, label, badWordHit = null) {
   saveDB(db);
 
   const chatLabel = badWordHit ? `Bad Language (||\`${badWordHit}\`||)` : label;
-  if (autoDelete) {
-    await message.delete().catch(() => {});
-    const notice = await message.channel.send(`⚠️ **Warning (${count}/3), ${message.author}!**\nAvoid **${chatLabel}**. Message auto-deleted.`).catch(() => null);
-    if (notice) setTimeout(() => notice.delete().catch(() => {}), 8000);
-  } else {
-    await message.reply(`⚠️ **Warning (${count}/3), ${message.author}!**\nAvoid **${chatLabel}**. Flagged for staff review.`).catch(() => {});
-  }
+  if (autoDelete) await message.delete().catch(() => {});
 
+  if (count >= 3 && message.member?.moderatable) {
+    await message.member.timeout(5 * 60 * 1000, `Auto-Mod: 3 strikes (${label})`).catch(() => {});
+    cfg.strikes[message.author.id] = 0;
+    saveDB(db);
+    await message.channel.send(`🔇 **Warning (3/3), ${message.author}** has been timed out for **5 minutes** for repeated bad language! (${chatLabel})`).catch(() => {});
+  } else if (count === 2) {
+    const text = `⚠️ **Warning (2/3), ${message.author}!**\nStop using bad words (${chatLabel}) or you will get a **5-minute timeout**!`;
+    autoDelete ? await message.channel.send(text).catch(() => {}) : await message.reply(text).catch(() => {});
+  } else {
+    const text = `⚠️ **Warning (1/3), ${message.author}!**\nAvoid **${chatLabel}**. Flagged for staff review.`;
+    autoDelete ? await message.channel.send(text).catch(() => {}) : await message.reply(text).catch(() => {});
+  }
   const flagCh = message.guild.channels.cache.get(cfg.automodChannel || cfg.logChannel);
   if (!flagCh) return;
   const row = new ActionRowBuilder().addComponents(
@@ -58,7 +64,7 @@ async function triggerViolation(message, db, cfg, label, badWordHit = null) {
   flagCh.send({
     embeds: [{
       title: `🚩 Flagged: ${label} (Strike ${count}/3)`,
-      description: `**User:** ${message.author} (${message.author.username})\n**Channel:** ${message.channel}\n**Action:** ${autoDelete ? `Strike ${count}/3 — Auto-deleted` : `Strike ${count}/3 — Staff review`}\n**Message:**\n${codeFence}\n${message.content.slice(0, 900)}\n${codeFence}`,
+      description: `**User:** ${message.author} (${message.author.username})\n**Channel:** ${message.channel}\n**Action:** ${count >= 3 ? 'Strike 3/3 — Auto-timed out for 5m' : `Strike ${count}/3 — Staff review`}\n**Message:**\n${codeFence}\n${message.content.slice(0, 900)}\n${codeFence}`,
       footer: { text: 'TBZ | Zyre • Staff Flag System' },
       color: count >= 3 ? 0xE74C3C : 0xF1C40F,
       timestamp: new Date().toISOString(),
