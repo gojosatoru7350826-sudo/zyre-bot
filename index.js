@@ -1,18 +1,13 @@
-const {
-  Client,
-  GatewayIntentBits,
-  PermissionFlagsBits,
-  SlashCommandBuilder,
-  REST,
-  Routes,
-} = require('discord.js');
+const { Client, GatewayIntentBits, PermissionFlagsBits, REST, Routes } = require('discord.js');
 const express = require('express');
 const fs = require('fs');
+const config = require('./config');
+const { commands, fullBadWords, shortExact } = require('./commands');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-app.get('/', (req, res) => res.send('Zyre Moderation Bot is online!'));
-app.listen(PORT, '0.0.0.0', () => console.log(`Keep-alive server running on port ${PORT}`));
+app.get('/', (req, res) => res.send('Zyre is online!'));
+app.listen(PORT, '0.0.0.0', () => console.log(`HTTP server listening on ${PORT}`));
 
 const client = new Client({
   intents: [
@@ -31,96 +26,17 @@ const getCfg = (db, gid) => {
   return db[gid];
 };
 
-const commands = [
-  new SlashCommandBuilder()
-    .setName('warn')
-    .setDescription('Warn a member and send a warning to their DMs')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-    .addUserOption((o) => o.setName('user').setDescription('Member to warn').setRequired(true))
-    .addStringOption((o) => o.setName('reason').setDescription('Reason for warning').setRequired(true)),
-
-  new SlashCommandBuilder()
-    .setName('mute')
-    .setDescription('Timeout a member')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-    .addUserOption((o) => o.setName('user').setDescription('Member to mute').setRequired(true))
-    .addIntegerOption((o) => o.setName('minutes').setDescription('Duration in minutes').setRequired(true))
-    .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(false)),
-
-  new SlashCommandBuilder()
-    .setName('unmute')
-    .setDescription('Remove timeout from a member')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
-    .addUserOption((o) => o.setName('user').setDescription('Member to unmute').setRequired(true)),
-
-  new SlashCommandBuilder()
-    .setName('kick')
-    .setDescription('Kick a member from the server')
-    .setDefaultMemberPermissions(PermissionFlagsBits.KickMembers)
-    .addUserOption((o) => o.setName('user').setDescription('Member to kick').setRequired(true))
-    .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(false)),
-
-  new SlashCommandBuilder()
-    .setName('ban')
-    .setDescription('Ban a member from the server')
-    .setDefaultMemberPermissions(PermissionFlagsBits.BanMembers)
-    .addUserOption((o) => o.setName('user').setDescription('Member to ban').setRequired(true))
-    .addStringOption((o) => o.setName('reason').setDescription('Reason').setRequired(false)),
-
-  new SlashCommandBuilder()
-    .setName('clear')
-    .setDescription('Bulk delete messages (1-100)')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
-    .addIntegerOption((o) => o.setName('amount').setDescription('Number of messages').setMinValue(1).setMaxValue(100).setRequired(true)),
-
-  new SlashCommandBuilder()
-    .setName('lock')
-    .setDescription('Lock the current channel')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
-
-  new SlashCommandBuilder()
-    .setName('unlock')
-    .setDescription('Unlock the current channel')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
-
-  new SlashCommandBuilder()
-    .setName('setmodlog')
-    .setDescription('Set the moderation log channel')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addChannelOption((o) => o.setName('channel').setDescription('Log channel').setRequired(true)),
-
-  new SlashCommandBuilder()
-    .setName('badword')
-    .setDescription('Add, remove, or list extra blocked words')
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addStringOption((o) =>
-      o.setName('action').setDescription('Action').setRequired(true)
-        .addChoices({ name: 'Add', value: 'add' }, { name: 'Remove', value: 'remove' }, { name: 'List', value: 'list' })
-    )
-    .addStringOption((o) => o.setName('word').setDescription('Word to add/remove').setRequired(false)),
-];
-
-const fullBadWords = [
-  'fuck', 'fuhk', 'fuk', 'fck', 'fvck', 'phuck', 'fuq', 'fuxk', 'fawk', 'fcku', 'fucker', 'fucking', 'motherfucker', 'mf', 'mfer',
-  'shit', 'shyt', 'shiit', 'sht', 'bullshit',
-  'bitch', 'biatch', 'bich', 'btch', 'bytch',
-  'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass',
-  'dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
-  'cunt', 'kunt', 'slut', 'whore', 'hore', 'bastard', 'retard', 'retarded',
-  'nigga', 'niga', 'niqqa', 'nigger', 'niger', 'faggot', 'fag',
-  'stfu', 'sybau', 'kys',
-  'bhenchod', 'bhosdike', 'bsdk', 'madarchod', 'chutiya', 'chut', 'gandu', 'gaandu', 'lawde', 'laude', 'loda', 'randi', 'harami', 'kamina', 'kameena',
-];
-const shortExact = ['mf', 'bc', 'mc', 'fag', 'ass', 'dik', 'dck', 'fuk', 'fck', 'fuq', 'sht', 'azz', 'kys'];
-
 client.once('ready', async () => {
   console.log(`Logged in as ${client.user.tag}`);
-  const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
-  await rest.put(Routes.applicationCommands(client.user.id), { body: commands.map((c) => c.toJSON()) });
-  console.log('Zyre commands registered!');
+  try {
+    const rest = new REST({ version: '10' }).setToken(config.TOKEN);
+    await rest.put(Routes.applicationCommands(client.user.id), { body: commands.map((c) => c.toJSON()) });
+    console.log('Zyre slash commands registered!');
+  } catch (err) {
+    console.error('Slash command registration failed:', err);
+  }
 });
 
-// Auto-Mod: Catches bad words + phonetic/leetspeak bypasses
 client.on('messageCreate', async (message) => {
   if (!message.guild || message.author.bot) return;
   if (message.member?.permissions.has(PermissionFlagsBits.ManageMessages)) return;
@@ -148,7 +64,7 @@ client.on('messageCreate', async (message) => {
   const count = cfg.strikes[message.author.id];
   saveDB(db);
 
-  message.author.send(`⚠️ Your message in **${message.guild.name}** was removed for **Bad Language** (\`${hit}\`).`).catch(() => {});
+  message.author.send(`⚠️ Your message in **${message.guild.name}** was removed for **Bad Language** (**${hit}**).`).catch(() => {});
 
   let note = `⚠️ ${message.author}, watch your language! (Strike ${count}/3)`;
   if (count >= 3 && message.member?.moderatable) {
@@ -162,7 +78,6 @@ client.on('messageCreate', async (message) => {
   if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => {}), 6000);
 });
 
-// Slash Commands
 client.on('interactionCreate', async (interaction) => {
   if (!interaction.isChatInputCommand() || !interaction.guild) return;
   const { commandName, guild, user } = interaction;
@@ -248,7 +163,7 @@ client.on('interactionCreate', async (interaction) => {
     const action = interaction.options.getString('action');
     const word = interaction.options.getString('word')?.toLowerCase().trim();
     if (action === 'list') {
-      return interaction.reply({ content: `📝 Extra blocked words: ${cfg.badWords.length ? cfg.badWords.join(', ') : 'None (built-in 60+ word filter active)'}`, ephemeral: true });
+      return interaction.reply({ content: `📝 Extra blocked words: ${cfg.badWords.length ? cfg.badWords.join(', ') : 'None (built-in filter active)'}`, ephemeral: true });
     }
     if (!word) return interaction.reply({ content: '❌ Provide a word to add or remove.', ephemeral: true });
     if (action === 'add') {
@@ -264,7 +179,5 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
-console.log('Booting Zyre... TOKEN loaded:', Boolean(process.env.TOKEN));
 client.on('error', (err) => console.error('DISCORD CLIENT ERROR:', err));
-client.login(process.env.TOKEN).catch((err) => console.error('DISCORD LOGIN FAILED:', err));
-client.on('debug', (msg) => console.log('[DEBUG]', msg));
+client.login(config.TOKEN).catch((err) => console.error('DISCORD LOGIN FAILED:', err));
