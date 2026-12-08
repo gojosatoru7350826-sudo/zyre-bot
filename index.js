@@ -227,4 +227,217 @@ client.on('interactionCreate', async (interaction) => {
     sendLog(guild, cfg, `🔊 **Unmute** | ${target} unmuted by ${user}`);
     return interaction.reply(`🔊 **${target.user.tag}** has been unmuted.`);
   }
+  if (commandName === 'kick') {
+    const target = interaction.options.getMember('user');
+    const reason = interaction.options.getString('reason') || 'No reason provided';
+    if (!target?.kickable) return interaction.reply({ content: '❌ Cannot kick this user (check role hierarchy).', ephemeral: true });
+    await target.kick(reason);
+    sendLog(guild, cfg, `👢 **Kick** | **${target.user.tag}** kicked by ${user} — *${reason}*`);
+    return interaction.reply(`👢 **${target.user.tag}** was kicked — *${reason}*`);
+  }
+
+  if (commandName === 'ban') {
+    const target = interaction.options.getMember('user');
+    const reason = interaction.options.getString('reason') || 'No reason provided';
+    if (!target?.bannable) return interaction.reply({ content: '❌ Cannot ban this user (check role hierarchy).', ephemeral: true });
+    await target.ban({ reason });
+    sendLog(guild, cfg, `🔨 **Ban** | **${target.user.tag}** banned by ${user} — *${reason}*`);
+    return interaction.reply(`🔨 **${target.user.tag}** was banned — *${reason}*`);
+  }
+
+  if (commandName === 'softban') {
+    const target = interaction.options.getMember('user');
+    const reason = interaction.options.getString('reason') || 'Softban message purge';
+    if (!target?.bannable) return interaction.reply({ content: '❌ Cannot softban this user (check role hierarchy).', ephemeral: true });
+    await target.ban({ deleteMessageSeconds: 604800, reason });
+    await guild.members.unban(target.id, 'Softban complete');
+    sendLog(guild, cfg, `🧹 **Softban** | **${target.user.tag}** softbanned (7d messages purged) by ${user} — *${reason}*`);
+    return interaction.reply(`🧹 **${target.user.tag}** was softbanned (recent messages purged) — *${reason}*`);
+  }
+
+  if (commandName === 'unban') {
+    const uid = interaction.options.getString('userid').trim();
+    await guild.members.unban(uid).catch(() => null);
+    sendLog(guild, cfg, `🔓 **Unban** | User ID **${uid}** unbanned by ${user}`);
+    return interaction.reply(`🔓 Unbanned user ID **${uid}**.`);
+  }
+
+  if (commandName === 'clear') {
+    const amount = interaction.options.getInteger('amount');
+    const filterUser = interaction.options.getUser('user');
+    let deletedCount = 0;
+    if (filterUser) {
+      const fetched = await interaction.channel.messages.fetch({ limit: 100 });
+      const toDelete = fetched.filter((m) => m.author.id === filterUser.id).first(amount);
+      const deleted = await interaction.channel.bulkDelete(toDelete, true);
+      deletedCount = deleted.size;
+    } else {
+      const deleted = await interaction.channel.bulkDelete(amount, true);
+      deletedCount = deleted.size;
+    }
+    sendLog(guild, cfg, `🧹 **Clear** | **${deletedCount}** messages deleted in ${interaction.channel} by ${user}`);
+    return interaction.reply({ content: `🧹 Deleted **${deletedCount}** messages.`, ephemeral: true });
+  }
+
+  if (commandName === 'snipe') {
+    const data = snipes.get(interaction.channel.id);
+    if (!data) return interaction.reply({ content: '❌ Nothing to snipe in this channel.', ephemeral: true });
+    return interaction.reply({
+      embeds: [{
+        author: { name: data.author, icon_url: data.avatar },
+        description: data.content,
+        footer: { text: 'Deleted message recovered' },
+        timestamp: new Date(data.time).toISOString(),
+        color: 0x9B59B6,
+      }],
+    });
+  }
+
+  if (commandName === 'slowmode') {
+    const secs = interaction.options.getInteger('seconds');
+    await interaction.channel.setRateLimitPerUser(secs);
+    return interaction.reply(secs === 0 ? '⚡ Slowmode disabled.' : `🐢 Slowmode set to **${secs}s**.`);
+  }
+
+  if (commandName === 'lock' || commandName === 'unlock') {
+    const lock = commandName === 'lock';
+    await interaction.channel.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: !lock });
+    sendLog(guild, cfg, `${lock ? '🔒 **Channel Locked**' : '🔓 **Channel Unlocked**'} | ${interaction.channel} by ${user}`);
+    return interaction.reply(lock ? '🔒 Channel locked.' : '🔓 Channel unlocked.');
+  }
+
+  if (commandName === 'lockdown') {
+    await interaction.deferReply();
+    const lock = interaction.options.getString('mode') === 'on';
+    const textChannels = guild.channels.cache.filter((c) => c.type === ChannelType.GuildText);
+    for (const [, ch] of textChannels) {
+      await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: !lock }).catch(() => {});
+    }
+    sendLog(guild, cfg, `${lock ? '🚨 **SERVER LOCKDOWN STARTED**' : '✅ **SERVER LOCKDOWN LIFTED**'} | Triggered by ${user}`);
+    return interaction.editReply(lock ? '🚨 **Emergency Server Lockdown Activated!** All text channels locked.' : '✅ **Server Lockdown Lifted!** Text channels unlocked.');
+  }
+
+  if (commandName === 'nick') {
+    const target = interaction.options.getMember('user');
+    const nickname = interaction.options.getString('nickname') || null;
+    if (!target?.manageable) return interaction.reply({ content: '❌ Cannot edit nickname (check role hierarchy).', ephemeral: true });
+    await target.setNickname(nickname);
+    return interaction.reply(`✏️ Updated nickname for **${target.user.tag}** to **${nickname || 'Default'}**.`);
+  }
+
+  if (commandName === 'role') {
+    const action = interaction.options.getString('action');
+    const target = interaction.options.getMember('user');
+    const role = interaction.options.getRole('role');
+    if (action === 'add') {
+      await target.roles.add(role);
+      return interaction.reply(`✅ Added **${role.name}** to **${target.user.tag}**.`);
+    }
+    await target.roles.remove(role);
+    return interaction.reply(`🗑️ Removed **${role.name}** from **${target.user.tag}**.`);
+  }
+
+  if (commandName === 'announce') {
+    const title = interaction.options.getString('title');
+    const msg = interaction.options.getString('message');
+    const ch = interaction.options.getChannel('channel') || interaction.channel;
+    await ch.send({
+      embeds: [{
+        title: `📢 ${title}`,
+        description: msg,
+        footer: { text: `Posted by ${user.tag}` },
+        color: 0x9B59B6,
+        timestamp: new Date().toISOString(),
+      }],
+    });
+    return interaction.reply({ content: `✅ Announcement posted in ${ch}.`, ephemeral: true });
+  }
+
+  if (commandName === 'userinfo') {
+    const target = interaction.options.getMember('user') || interaction.member;
+    const warnCount = (cfg.warnings[target.id] || []).length;
+    return interaction.reply({
+      embeds: [{
+        title: `👤 ${target.user.tag}`,
+        thumbnail: { url: target.user.displayAvatarURL() },
+        fields: [
+          { name: 'User ID', value: target.id, inline: true },
+          { name: 'Joined Server', value: `<t:${Math.floor(target.joinedTimestamp / 1000)}:R>`, inline: true },
+          { name: 'Account Created', value: `<t:${Math.floor(target.user.createdTimestamp / 1000)}:R>`, inline: true },
+          { name: 'Saved Warnings', value: `${warnCount}`, inline: true },
+        ],
+        color: 0x9B59B6,
+      }],
+    });
+  }
+
+  if (commandName === 'serverinfo') {
+    return interaction.reply({
+      embeds: [{
+        title: `🛡️ ${guild.name}`,
+        thumbnail: { url: guild.iconURL() || '' },
+        fields: [
+          { name: 'Members', value: `${guild.memberCount}`, inline: true },
+          { name: 'Roles', value: `${guild.roles.cache.size}`, inline: true },
+          { name: 'Channels', value: `${guild.channels.cache.size}`, inline: true },
+          { name: 'Boost Level', value: `Tier ${guild.premiumTier} (${guild.premiumSubscriptionCount || 0} boosts)`, inline: true },
+        ],
+        color: 0x9B59B6,
+      }],
+    });
+  }
+
+  if (commandName === 'setmodlog') {
+    const ch = interaction.options.getChannel('channel');
+    cfg.logChannel = ch.id;
+    saveDB(db);
+    return interaction.reply({ content: `✅ Auto-Mod & Moderation log channel set to ${ch}.`, ephemeral: true });
+  }
+
+  if (commandName === 'automod') {
+    const mod = interaction.options.getString('module');
+    const enabled = interaction.options.getBoolean('enabled');
+    if (mod === 'status' || enabled === null) {
+      const a = cfg.automod;
+      return interaction.reply({
+        embeds: [{
+          title: '🛡️ Zyre Auto-Mod Status',
+          description: [
+            `• **Profanity & Bypass Filter (60+ words):** ✅ Active`,
+            `• **Anti-Spam:** ${a.antiSpam ? '✅ ON' : '❌ OFF'}`,
+            `• **Anti-Invite (discord.gg):** ${a.antiInvite ? '✅ ON' : '❌ OFF'}`,
+            `• **Anti-Links (URLs):** ${a.antiLinks ? '✅ ON' : '❌ OFF'}`,
+            `• **Anti-Caps (Shouting):** ${a.antiCaps ? '✅ ON' : '❌ OFF'}`,
+          ].join('\n'),
+          color: 0x9B59B6,
+        }],
+        ephemeral: true,
+      });
+    }
+    cfg.automod[mod] = enabled;
+    saveDB(db);
+    return interaction.reply({ content: `🛡️ Updated **${mod}** to **${enabled ? 'ON' : 'OFF'}**.`, ephemeral: true });
+  }
+
+  if (commandName === 'badword') {
+    const action = interaction.options.getString('action');
+    const word = interaction.options.getString('word')?.toLowerCase().trim();
+    if (action === 'list') {
+      return interaction.reply({ content: `📝 Extra blocked words: ${cfg.badWords.length ? cfg.badWords.join(', ') : 'None (built-in 60+ word filter active)'}`, ephemeral: true });
+    }
+    if (!word) return interaction.reply({ content: '❌ Provide a word to add or remove.', ephemeral: true });
+    if (action === 'add') {
+      if (!cfg.badWords.includes(word)) cfg.badWords.push(word);
+      saveDB(db);
+      return interaction.reply({ content: `✅ Added **${word}** to blocked words.`, ephemeral: true });
+    }
+    if (action === 'remove') {
+      cfg.badWords = cfg.badWords.filter((w) => w !== word);
+      saveDB(db);
+      return interaction.reply({ content: `🗑️ Removed **${word}** from blocked words.`, ephemeral: true });
+    }
+  }
+});
+
+client.on('error', (err) => console.error('DISCORD CLIENT ERROR:', err));
 
