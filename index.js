@@ -439,5 +439,9 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
+console.log('TOKEN length:', config.TOKEN ? config.TOKEN.length : 0);
+client.on('debug', (m) => console.log('[DEBUG]', m));
 client.on('error', (err) => console.error('DISCORD CLIENT ERROR:', err));
+client.login(config.TOKEN).catch((err) => console.error('DISCORD LOGIN FAILED:', err));
+
 
