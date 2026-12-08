@@ -148,9 +148,21 @@ const commands = [
 
   new SlashCommandBuilder()
     .setName('setmodlog')
-    .setDescription('Set the Auto-Mod & Moderation log channel')
+    .setDescription('Set the Moderation log channel')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .addChannelOption((o) => o.setName('channel').setDescription('Log channel').setRequired(true)),
+    .addChannelOption((o) => o.setName('channel').setDescription('Moderation log channel').setRequired(true)),
+
+  new SlashCommandBuilder()
+    .setName('setautomod')
+    .setDescription('Set the #auto-mod Staff Flag alert channel')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addChannelOption((o) => o.setName('channel').setDescription('Auto-Mod alert channel').setRequired(true)),
+
+  new SlashCommandBuilder()
+    .setName('autodelete')
+    .setDescription('Toggle instant auto-delete of flagged messages (ON = Delete, OFF = Flag only)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addBooleanOption((o) => o.setName('enabled').setDescription('True = Auto-Delete immediately, False = Flag only').setRequired(true)),
 
   new SlashCommandBuilder()
     .setName('automod')
@@ -183,14 +195,11 @@ const fullBadWords = [
   'fuck', 'fuhk', 'fuk', 'fck', 'fvck', 'phuck', 'fuq', 'fuxk', 'fawk', 'fcku', 'fucker', 'fucking', 'motherfucker', 'mf', 'mfer',
   'shit', 'shyt', 'shiit', 'sht', 'bullshit',
   'bitch', 'biatch', 'bich', 'btch', 'bytch',
-  'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass',
-  'dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
-  'cunt', 'kunt', 'slut', 'whore', 'hore', 'bastard', 'retard', 'retarded',
-  'nigga', 'niga', 'niqqa', 'nigger', 'niger', 'faggot', 'fag',
-  'stfu', 'sybau', 'kys',
-  'bhenchod', 'bhosdike', 'bsdk', 'madarchod', 'chutiya', 'chut', 'gandu', 'gaandu', 'lawde', 'laude', 'loda', 'randi', 'harami', 'kamina', 'kameena',
+  'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass',dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
+'cunt', 'kunt', 'slut', 'whore', 'hore', 'bastard', 'retard', 'retarded',
+'nigga', 'niga', 'niqqa', 'nigger', 'niger', 'faggot', 'fag',
+'stfu', 'sybau', 'kys',
+'bhenchod', 'bhosdike', 'bsdk', 'madarchod', 'chutiya', 'chut', 'gandu', 'gaandu', 'lawde', 'laude', 'loda', 'randi', 'harami', 'kamina', 'kameena',
 ];
-
 const shortExact = ['mf', 'bc', 'mc', 'fag', 'ass', 'dik', 'dck', 'fuk', 'fck', 'fuq', 'sht', 'azz', 'kys'];
-
 module.exports = { commands, fullBadWords, shortExact };
