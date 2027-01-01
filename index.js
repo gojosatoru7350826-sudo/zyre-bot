@@ -18,10 +18,12 @@ const DB_FILE = './zyre.json';
 const loadDB = () => (fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) : {});
 const saveDB = (d) => fs.writeFileSync(DB_FILE, JSON.stringify(d, null, 2));
 const getCfg = (db, gid) => {
-  if (!db[gid]) db[gid] = { badWords: new Array(), logChannel: null, automodChannel: null, strikes: {}, warnings: {}, automod: { antiSpam: true, antiInvite: true, antiLinks: false, antiCaps: true, autoDelete: false } };
+  if (!db[gid]) db[gid] = { badWords: new Array(), whitelistChannels: new Array(), logChannel: null, automodChannel: null, strikes: {}, warnings: {}, automod: { antiBadWords: true, antiSpam: true, antiInvite: true, antiLinks: false, antiCaps: true, autoDelete: false } };
   if (!db[gid].warnings) db[gid].warnings = {};
   if (!db[gid].strikes) db[gid].strikes = {};
-  if (!db[gid].automod) db[gid].automod = { antiSpam: true, antiInvite: true, antiLinks: false, antiCaps: true, autoDelete: false };
+  if (!db[gid].whitelistChannels) db[gid].whitelistChannels = new Array();
+  if (!db[gid].automod) db[gid].automod = { antiBadWords: true, antiSpam: true, antiInvite: true, antiLinks: false, antiCaps: true, autoDelete: false };
+  if (db[gid].automod.antiBadWords === undefined) db[gid].automod.antiBadWords = true;
   return db[gid];
 };
 
@@ -77,7 +79,7 @@ client.once('ready', async () => {
   console.log(`Logged in as ${client.user.tag}`);
   const rest = new REST({ version: '10' }).setToken(config.TOKEN);
   await rest.put(Routes.applicationCommands(client.user.id), { body: commands.map((c) => c.toJSON()) });
-  console.log('Zyre 27 slash commands registered!');
+  console.log('Zyre 29 slash commands registered!');
 });
 
 client.on('messageDelete', (m) => {
@@ -88,16 +90,21 @@ client.on('messageCreate', async (message) => {
   if (!message.guild || message.author.bot || message.member?.permissions.has(PermissionFlagsBits.ManageMessages)) return;
   const db = loadDB();
   const cfg = getCfg(db, message.guild.id);
-  const lower = message.content.toLowerCase();
-  const words = lower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  const norm = lower.replace(/[@4]/g, 'a').replace(/3/g, 'e').replace(/[!1|]/g, 'i').replace(/0/g, 'o').replace(/[$5]/g, 's').replace(/[7+]/g, 't').replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+  if (cfg.whitelistChannels.includes(message.channel.id)) return;
 
-  const hit = [...cfg.badWords, ...fullBadWords].find((w) => {
-    const wl = w.toLowerCase();
-    const cleanW = wl.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
-    return shortExact.includes(wl) ? words.includes(wl) : lower.includes(wl) || (cleanW.length >= 4 && norm.includes(cleanW));
-  });
-  if (hit) return triggerViolation(message, db, cfg, `Bad Language (${hit})`, hit);
+  if (cfg.automod.antiBadWords !== false) {
+    const lower = message.content.toLowerCase();
+    const words = lower.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+    const norm = lower.replace(/[@4]/g, 'a').replace(/3/g, 'e').replace(/[!1|]/g, 'i').replace(/0/g, 'o').replace(/[$5]/g, 's').replace(/[7+]/g, 't').replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+
+    const hit = [...cfg.badWords, ...fullBadWords].find((w) => {
+      const wl = w.toLowerCase();
+      const cleanW = wl.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+      return shortExact.includes(wl) ? words.includes(wl) : lower.includes(wl) || (cleanW.length >= 4 && norm.includes(cleanW));
+    });
+    if (hit) return triggerViolation(message, db, cfg, `Bad Language (${hit})`, hit);
+  }
+
   if (cfg.automod.antiInvite && /(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[a-z0-9-]+/i.test(message.content)) return triggerViolation(message, db, cfg, 'Discord Server Invite');
   if (cfg.automod.antiLinks && /https?:\/\/[^\s]+/i.test(message.content)) return triggerViolation(message, db, cfg, 'External Link');
   const letters = message.content.replace(/[^a-zA-Z]/g, '');
