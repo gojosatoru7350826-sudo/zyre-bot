@@ -78,7 +78,14 @@ const commands = [
     .setName('clear')
     .setDescription('Bulk delete messages (1-100), optionally from one user')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
-    .addIntegerOption((o) => o.setName('amount').setDescription('Number of messages').setMinValue(1).setMaxValue(100).setRequired(true))
+    .addIntegerOption((o) => o.setName('amount').setDescription('Number of messages (1-100)').setMinValue(1).setMaxValue(100).setRequired(true))
+    .addUserOption((o) => o.setName('user').setDescription('Only delete messages from this user').setRequired(false)),
+
+  new SlashCommandBuilder()
+    .setName('purge')
+    .setDescription('Bulk delete messages (1-100), optionally from one user')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+    .addIntegerOption((o) => o.setName('amount').setDescription('Number of messages (1-100)').setMinValue(1).setMaxValue(100).setRequired(true))
     .addUserOption((o) => o.setName('user').setDescription('Only delete messages from this user').setRequired(false)),
 
   new SlashCommandBuilder()
@@ -91,7 +98,6 @@ const commands = [
     .setDescription('Set channel slowmode in seconds (0 to disable)')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addIntegerOption((o) => o.setName('seconds').setDescription('Seconds (0-21600)').setMinValue(0).setMaxValue(21600).setRequired(true)),
-
   new SlashCommandBuilder()
     .setName('lock')
     .setDescription('Lock the current channel')
@@ -166,11 +172,12 @@ const commands = [
 
   new SlashCommandBuilder()
     .setName('automod')
-    .setDescription('Configure Auto-Mod protections (anti-spam, anti-invite, anti-links, anti-caps)')
+    .setDescription('Configure Auto-Mod protections (bad words, anti-spam, anti-invite, anti-links, anti-caps)')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addStringOption((o) =>
       o.setName('module').setDescription('Auto-Mod rule').setRequired(true)
         .addChoices(
+          { name: 'Profanity Filter (Bad Words)', value: 'antiBadWords' },
           { name: 'Anti-Spam', value: 'antiSpam' },
           { name: 'Anti-Invite (discord.gg)', value: 'antiInvite' },
           { name: 'Anti-Links (URLs)', value: 'antiLinks' },
@@ -189,17 +196,30 @@ const commands = [
         .addChoices({ name: 'Add', value: 'add' }, { name: 'Remove', value: 'remove' }, { name: 'List', value: 'list' })
     )
     .addStringOption((o) => o.setName('word').setDescription('Word to add/remove').setRequired(false)),
+
+  new SlashCommandBuilder()
+    .setName('whitelist')
+    .setDescription('Allow a channel to bypass all Auto-Mod checks (bad words, caps, spam, links)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addStringOption((o) =>
+      o.setName('action').setDescription('Add, Remove, or List').setRequired(true)
+        .addChoices({ name: 'Add Channel', value: 'add' }, { name: 'Remove Channel', value: 'remove' }, { name: 'List Channels', value: 'list' })
+    )
+    .addChannelOption((o) => o.setName('channel').setDescription('Channel to whitelist/remove').setRequired(false)),
 ];
 
 const fullBadWords = [
   'fuck', 'fuhk', 'fuk', 'fck', 'fvck', 'phuck', 'fuq', 'fuxk', 'fawk', 'fcku', 'fucker', 'fucking', 'motherfucker', 'mf', 'mfer',
   'shit', 'shyt', 'shiit', 'sht', 'bullshit',
   'bitch', 'biatch', 'bich', 'btch', 'bytch',
-  'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass', 'dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
-'cunt', 'kunt', 'slut', 'whore', 'hore', 'bastard', 'retard', 'retarded',
-'nigga', 'niga', 'niqqa', 'nigger', 'niger', 'faggot', 'fag',
-'stfu', 'sybau', 'kys',
-'bhenchod', 'bhosdike', 'bsdk', 'madarchod', 'chutiya', 'chut', 'gandu', 'gaandu', 'lawde', 'laude', 'loda', 'randi', 'harami', 'kamina', 'kameena',
+  'asshole', 'ashole', 'ahole', 'azz', 'dumbass', 'jackass',
+  'dick', 'dik', 'dck', 'dickhead', 'dikhead', 'cock', 'cok', 'pussy', 'puss', 'pusy',
+  'cunt', 'kunt', 'slut', 'whore', 'hore', 'bastard', 'retard', 'retarded',
+  'nigga', 'niga', 'niqqa', 'nigger', 'niger', 'faggot', 'fag',
+  'stfu', 'sybau', 'kys',
+  'bhenchod', 'bhosdike', 'bsdk', 'madarchod', 'chutiya', 'chut', 'gandu', 'gaandu', 'lawde', 'laude', 'loda', 'randi', 'harami', 'kamina', 'kameena',
 ];
+
 const shortExact = ['mf', 'bc', 'mc', 'fag', 'ass', 'dik', 'dck', 'fuk', 'fck', 'fuq', 'sht', 'azz', 'kys'];
+
 module.exports = { commands, fullBadWords, shortExact };
