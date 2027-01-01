@@ -41,6 +41,7 @@ async function handleInteraction(interaction, loadDB, saveDB, getCfg, snipes) {
   const db = loadDB();
   const cfg = getCfg(db, guild.id);
   const log = (txt) => cfg.logChannel && guild.channels.cache.get(cfg.logChannel)?.send({ embeds: [{ description: txt, color: 0xE67E22, timestamp: new Date().toISOString() }] }).catch(() => {});
+
   if (commandName === 'warn') {
     await interaction.deferReply();
     const target = interaction.options.getUser('user');
@@ -131,6 +132,7 @@ async function handleInteraction(interaction, loadDB, saveDB, getCfg, snipes) {
     log(`🧹 **Softban** | **${target.user.tag}** softbanned by ${user}`);
     return interaction.reply(`🧹 **${target.user.tag}** softbanned (7d messages purged).`);
   }
+
   if (commandName === 'unban') {
     const uid = interaction.options.getString('userid').trim();
     await guild.members.unban(uid).catch(() => null);
@@ -138,7 +140,7 @@ async function handleInteraction(interaction, loadDB, saveDB, getCfg, snipes) {
     return interaction.reply(`🔓 Unbanned user ID **${uid}**.`);
   }
 
-  if (commandName === 'clear') {
+  if (commandName === 'clear' || commandName === 'purge') {
     const amount = interaction.options.getInteger('amount');
     const filterUser = interaction.options.getUser('user');
     let deletedCount = 0;
@@ -150,10 +152,9 @@ async function handleInteraction(interaction, loadDB, saveDB, getCfg, snipes) {
       const deleted = await interaction.channel.bulkDelete(amount, true);
       deletedCount = deleted.size;
     }
-    log(`🧹 **Clear** | **${deletedCount}** messages deleted in ${interaction.channel} by ${user}`);
+    log(`🧹 **Purge** | **${deletedCount}** messages deleted in ${interaction.channel} by ${user}`);
     return interaction.reply({ content: `🧹 Deleted **${deletedCount}** messages.`, ephemeral: true });
   }
-
   if (commandName === 'snipe') {
     const data = snipes.get(interaction.channel.id);
     if (!data) return interaction.reply({ content: '❌ Nothing to snipe here.', ephemeral: true });
@@ -242,7 +243,8 @@ async function handleInteraction(interaction, loadDB, saveDB, getCfg, snipes) {
     const enabled = interaction.options.getBoolean('enabled');
     if (mod === 'status' || enabled === null) {
       const a = cfg.automod;
-      return interaction.reply({ embeds: [{ title: '🛡️ Zyre Auto-Mod Status', description: `• **Profanity Filter:** ✅ Active\n• **Auto-Delete (/autodelete):** ${a.autoDelete ? '✅ ON' : '❌ OFF'}\n• **Anti-Spam:** ${a.antiSpam ? '✅ ON' : '❌ OFF'}\n• **Anti-Invite:** ${a.antiInvite ? '✅ ON' : '❌ OFF'}\n• **Anti-Links:** ${a.antiLinks ? '✅ ON' : '❌ OFF'}\n• **Anti-Caps:** ${a.antiCaps ? '✅ ON' : '❌ OFF'}`, color: 0x9B59B6 }], ephemeral: true });
+      const bwOn = a.antiBadWords !== false;
+      return interaction.reply({ embeds: [{ title: '🛡️ Zyre Auto-Mod Status', description: `• **Profanity Filter (Bad Words):** ${bwOn ? '✅ ON' : '❌ OFF'}\n• **Auto-Delete (/autodelete):** ${a.autoDelete ? '✅ ON' : '❌ OFF'}\n• **Anti-Spam:** ${a.antiSpam ? '✅ ON' : '❌ OFF'}\n• **Anti-Invite:** ${a.antiInvite ? '✅ ON' : '❌ OFF'}\n• **Anti-Links:** ${a.antiLinks ? '✅ ON' : '❌ OFF'}\n• **Anti-Caps:** ${a.antiCaps ? '✅ ON' : '❌ OFF'}`, color: 0x9B59B6 }], ephemeral: true });
     }
     cfg.automod[mod] = enabled;
     saveDB(db);
@@ -262,6 +264,27 @@ async function handleInteraction(interaction, loadDB, saveDB, getCfg, snipes) {
     cfg.badWords = cfg.badWords.filter((w) => w !== word);
     saveDB(db);
     return interaction.reply({ content: `🗑️ Removed **${word}**.`, ephemeral: true });
+  }
+
+  if (commandName === 'whitelist') {
+    const action = interaction.options.getString('action');
+    const ch = interaction.options.getChannel('channel');
+    if (!cfg.whitelistChannels) cfg.whitelistChannels = new Array();
+
+    if (action === 'list') {
+      const list = cfg.whitelistChannels.map((id) => `<#${id}>`).join(', ');
+      return interaction.reply({ content: `✅ **Whitelisted Auto-Mod Channels:** ${list || 'None'}`, ephemeral: true });
+    }
+    if (!ch) return interaction.reply({ content: '❌ Select a channel to add or remove.', ephemeral: true });
+
+    if (action === 'add') {
+      if (!cfg.whitelistChannels.includes(ch.id)) cfg.whitelistChannels.push(ch.id);
+      saveDB(db);
+      return interaction.reply({ content: `✅ Added ${ch} to Auto-Mod whitelist (bad words, caps, spam & links ignored there).`, ephemeral: true });
+    }
+    cfg.whitelistChannels = cfg.whitelistChannels.filter((id) => id !== ch.id);
+    saveDB(db);
+    return interaction.reply({ content: `🗑️ Removed ${ch} from Auto-Mod whitelist.`, ephemeral: true });
   }
 }
 
